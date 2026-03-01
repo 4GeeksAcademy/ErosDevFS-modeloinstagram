@@ -1,6 +1,7 @@
 from flask_sqlalchemy import SQLAlchemy
-from sqlalchemy import String, Boolean
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import String, Boolean, ForeignKey
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+from typing import List
 
 db = SQLAlchemy()
 
@@ -23,6 +24,14 @@ class Users(db.Model):
     username: Mapped[str] = mapped_column(String(120), unique=True, nullable=False)
     password: Mapped[str] = mapped_column(nullable=False)
 
+    post: Mapped[List["Post"]] = relationship(back_populates="users")
+    likes: Mapped[List["Likes"]] = relationship(back_populates="users")
+    comments: Mapped[List["Comments"]] = relationship(back_populates="users")
+    stories: Mapped[List["Stories"]] = relationship(back_populates="users")
+    lives: Mapped[List["Lives"]] = relationship(back_populates="users")
+    messages: Mapped[List["Messages"]] = relationship(back_populates="users")
+    followers: Mapped[List["Followers"]] = relationship(back_populates="users")
+
 
     def serialize(self):
         return {
@@ -37,7 +46,13 @@ class Post(db.Model):
     id: Mapped[int] = mapped_column(primary_key=True)
     text: Mapped[str] = mapped_column(String(120), unique=True, nullable=False)
     url: Mapped[str] = mapped_column(nullable=False)
-    id_user: Mapped[int] = mapped_column(primary_key=True)
+    id_user: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
+
+    comments: Mapped[List["Comments"]] = relationship(back_populates="post")
+    likes: Mapped[List["Likes"]] = relationship(back_populates="post")
+
+    users_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    users: Mapped["Users"] = relationship(back_populates="post")
 
     def serialize(self):
         return {
@@ -50,9 +65,15 @@ class Post(db.Model):
 
 class Likes(db.Model):
     id: Mapped[int] = mapped_column(primary_key=True)
-    id_post: Mapped[int] = mapped_column(primary_key=True)
+    id_post: Mapped[int] = mapped_column(ForeignKey("post.id"), nullable=False)
     date: Mapped[str] = mapped_column(nullable=False)
-    id_user: Mapped[int] = mapped_column(primary_key=True)
+    id_user: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
+
+    users_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    users: Mapped["Users"] = relationship(back_populates="likes")
+
+    post_id: Mapped[int] = mapped_column(ForeignKey("post.id"))
+    post: Mapped["Post"] = relationship(back_populates="likes")
 
     def serialize(self):
         return {
@@ -66,9 +87,15 @@ class Likes(db.Model):
 
 class Comments(db.Model):
     id: Mapped[int] = mapped_column(primary_key=True)
-    id_post: Mapped[int] = mapped_column(primary_key=True)
-    id_user: Mapped[int] = mapped_column(primary_key=True)
+    id_post: Mapped[int] = mapped_column(ForeignKey("post.id"), nullable=False)
+    id_user: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
     comment: Mapped[str] = mapped_column(nullable=False)
+
+    users_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    users: Mapped["Users"] = relationship(back_populates="comments")
+
+    post_id: Mapped[int] = mapped_column(ForeignKey("post.id"))
+    post: Mapped["Post"] = relationship(back_populates="comments")
 
     def serialize(self):
         return {
@@ -82,9 +109,11 @@ class Comments(db.Model):
 
 class Followers(db.Model):
     id: Mapped[int] = mapped_column(primary_key=True)
-    id_follow: Mapped[int] = mapped_column(primary_key=True)
-    id_followed: Mapped[int] = mapped_column(primary_key=True)
+    id_follow: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
+    id_followed: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
 
+    users_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    users: Mapped["Users"] = relationship(back_populates="followers")    
 
     def serialize(self):
         return {
@@ -99,27 +128,31 @@ class Stories(db.Model):
     id: Mapped[int] = mapped_column(primary_key=True)
     music: Mapped[str] = mapped_column(nullable=False)
     url: Mapped[str] = mapped_column(nullable=False)
-    user_id: Mapped[int] = mapped_column(primary_key=True)
+    id_user: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
 
+    users_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    users: Mapped["Users"] = relationship(back_populates="stories")
 
     def serialize(self):
         return {
             "id": self.id,
             "music": self.music,
             "url": self.url,
-            "id_user_id": self.user_id
+            "id_user": self.id_user
             # do not serialize the password, its a security breach
         }
 
 
 class Messages(db.Model):
     id: Mapped[int] = mapped_column(primary_key=True)
-    chat_id: Mapped[int] = mapped_column(primary_key=True)
+    chat_id: Mapped[int] = mapped_column(nullable=False)
     only_followers: Mapped[bool] = mapped_column(Boolean(), nullable=False)
     message: Mapped[str] = mapped_column(nullable=False)
-    to_user_id: Mapped[int] = mapped_column(primary_key=True)
-    from_user_id: Mapped[int] = mapped_column(primary_key=True)
+    to_user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
+    from_user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
 
+    users_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    users: Mapped["Users"] = relationship(back_populates="messages")
 
     def serialize(self):
         return {
@@ -136,10 +169,12 @@ class Lives(db.Model):
     id: Mapped[int] = mapped_column(primary_key=True)
     text: Mapped[str] = mapped_column(nullable=False)
     date: Mapped[str] = mapped_column(nullable=False)
-    id_user: Mapped[int] = mapped_column(primary_key=True)
+    id_user: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
     save_live: Mapped[bool] = mapped_column(Boolean(), nullable=False)
     url: Mapped[str] = mapped_column(nullable=False)
 
+    users_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    users: Mapped["Users"] = relationship(back_populates="lives")
 
     def serialize(self):
         return {
